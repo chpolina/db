@@ -23,13 +23,13 @@ EXECUTE FUNCTION check_inspector_role();
 
 
 
-
 CREATE OR REPLACE FUNCTION check_rework_date()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
     v_checkup_date DATE;
+    v_role VARCHAR;
 BEGIN
     SELECT checkup_date INTO v_checkup_date
     FROM checkup
@@ -38,7 +38,16 @@ BEGIN
     IF NEW.assigned_date < v_checkup_date THEN
         RAISE EXCEPTION 'Доработка не может быть назначена раньше проверки';
     END IF;
-	RETURN NULL;
+
+    SELECT role INTO v_role
+    FROM employee
+    WHERE employee_id = NEW.assigned_by;
+
+    IF v_role IS NULL OR v_role != 'Мастер цеха' THEN
+        RAISE EXCEPTION 'Доработку может назначать только мастер цеха';
+    END IF;
+
+    RETURN NULL;
 END;
 $$;
 
@@ -46,6 +55,7 @@ CREATE TRIGGER trg_check_rework_date
 AFTER INSERT OR UPDATE ON rework
 FOR EACH ROW
 EXECUTE FUNCTION check_rework_date();
+
 
 
 CREATE TABLE rework_audit (
